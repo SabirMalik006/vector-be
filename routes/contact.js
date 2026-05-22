@@ -1,5 +1,6 @@
 const express = require('express');
 const sgMail = require('@sendgrid/mail');
+const Message = require('../models/Message');
 const router = express.Router();
 
 // Initialize SendGrid with API Key
@@ -14,6 +15,17 @@ router.post('/send', async (req, res) => {
   }
 
   try {
+    // Save message to database
+    const newMessage = new Message({
+      name,
+      email,
+      phone,
+      subject,
+      message
+    });
+    await newMessage.save();
+
+    /* Commented out SendGrid Email functionality
     // Verified sender (Change kiya hai)
     const verifiedSender = 'horizonintegratedsol@gmail.com';
 
@@ -88,6 +100,7 @@ router.post('/send', async (req, res) => {
     console.log('From:', email);
     console.log('Name:', name);
     console.log('================================================\n');
+    */
 
     res.json({ 
       success: true, 
@@ -95,10 +108,32 @@ router.post('/send', async (req, res) => {
     });
 
   } catch (error) {
-    console.error('SendGrid Error:', error.response?.body || error);
+    console.error('Error saving message:', error);
     res.status(500).json({ 
       error: 'Failed to send message. Please try again later.' 
     });
+  }
+});
+
+// GET route to fetch all messages for admin panel
+router.get('/', async (req, res) => {
+  try {
+    const messages = await Message.find().sort({ createdAt: -1 });
+    res.json(messages);
+  } catch (error) {
+    console.error('Error fetching messages:', error);
+    res.status(500).json({ error: 'Failed to fetch messages' });
+  }
+});
+
+// DELETE route to delete a message
+router.delete('/:id', async (req, res) => {
+  try {
+    await Message.findByIdAndDelete(req.params.id);
+    res.json({ success: true, message: 'Message deleted successfully' });
+  } catch (error) {
+    console.error('Error deleting message:', error);
+    res.status(500).json({ error: 'Failed to delete message' });
   }
 });
 
